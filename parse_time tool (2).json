@@ -1,0 +1,129 @@
+{
+  "name": "parse_time tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "time_input"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "46026106-6628-4f5f-bd2b-dd3d87bd68a0",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.item.json.time_input.toLowerCase().trim();\n\nlet hours, minutes;\n\n// Handle \"evening\" or \"dinner time\"\nif (input.includes('evening') || input.includes('dinner')) {\n  hours = 19; // 7 PM\n  minutes = 0;\n}\n\n// Handle \"lunch\" or \"afternoon\"\nelse if (input.includes('lunch') || input.includes('afternoon')) {\n  hours = 13; // 1 PM\n  minutes = 0;\n}\n\n// Handle \"morning\" or \"breakfast\"\nelse if (input.includes('morning') || input.includes('breakfast')) {\n  hours = 9; // 9 AM\n  minutes = 0;\n}\n\n// Handle \"night\" or \"late\"\nelse if (input.includes('night') || input.includes('late')) {\n  hours = 21; // 9 PM\n  minutes = 0;\n}\n\n// Handle \"brunch\"\nelse if (input.includes('brunch')) {\n  hours = 11; // 11 AM\n  minutes = 0;\n}\n\n// Handle AM/PM format (7 PM, 8:30 PM, 7pm, 8:30pm)\nelse if (input.includes('pm') || input.includes('am')) {\n  const isPM = input.includes('pm');\n  // Match patterns like \"7 PM\", \"7:30 PM\", \"7pm\", \"7:30pm\"\n  const timeMatch = input.match(/(\\d{1,2})(?::(\\d{2}))?\\s*(pm|am)/i);\n  \n  if (timeMatch) {\n    hours = parseInt(timeMatch[1]);\n    minutes = timeMatch[2] ? parseInt(timeMatch[2]) : 0;\n    \n    // Convert to 24-hour format\n    if (isPM && hours !== 12) {\n      hours += 12;\n    } else if (!isPM && hours === 12) {\n      hours = 0; // Midnight\n    }\n  } else {\n    return {\n      json: {\n        success: false,\n        error: 'Could not parse AM/PM time format',\n        original_input: input\n      }\n    };\n  }\n}\n\n// Handle 24-hour format (19:00, 14:30, 9:15)\nelse if (input.match(/\\d{1,2}:\\d{2}/)) {\n  const parts = input.split(':');\n  hours = parseInt(parts[0]);\n  minutes = parseInt(parts[1]);\n  \n  // Validate\n  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {\n    return {\n      json: {\n        success: false,\n        error: 'Invalid time values',\n        original_input: input\n      }\n    };\n  }\n}\n\n// Handle just hour number (7, 19, \"seven\")\nelse if (input.match(/^\\d{1,2}$/)) {\n  hours = parseInt(input);\n  minutes = 0;\n  \n  // If it's a reasonable dinner hour (5-11), assume PM\n  if (hours >= 5 && hours <= 11) {\n    hours += 12;\n  }\n  // If it's 12, assume noon\n  else if (hours === 12) {\n    hours = 12;\n  }\n  // If less than 5, could be early morning or need clarification\n  else if (hours < 5) {\n    hours = hours; // Keep as AM\n  }\n}\n\n// Handle written numbers (seven, eight, etc.)\nelse if (input.includes('seven')) {\n  hours = 19; // Assume 7 PM for dinner\n  minutes = 0;\n}\nelse if (input.includes('eight')) {\n  hours = 20; // 8 PM\n  minutes = 0;\n}\nelse if (input.includes('six')) {\n  hours = 18; // 6 PM\n  minutes = 0;\n}\nelse if (input.includes('nine')) {\n  hours = 21; // 9 PM\n  minutes = 0;\n}\n\n// Default: couldn't parse\nelse {\n  return {\n    json: {\n      success: false,\n      error: 'Could not parse time. Please specify like \"7 PM\", \"19:00\", or \"evening\"',\n      original_input: input\n    }\n  };\n}\n\n// Validate final values\nif (hours === undefined || minutes === undefined || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {\n  return {\n    json: {\n      success: false,\n      error: 'Invalid time after parsing',\n      original_input: input\n    }\n  };\n}\n\n// Format to HH:MM:SS\nconst timeFormatted = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;\n\n// Also provide 12-hour format for display\nconst displayHours = hours > 12 ? hours - 12 : (hours === 0 ? 12 : hours);\nconst ampm = hours >= 12 ? 'PM' : 'AM';\nconst displayTime = `${displayHours}:${String(minutes).padStart(2, '0')} ${ampm}`;\n\nreturn {\n  json: {\n    success: true,\n    original_input: input,\n    parsed_time: timeFormatted,\n    display_time: displayTime,\n    hours: hours,\n    minutes: minutes\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        128
+      ],
+      "id": "f13900f1-3e8c-476b-8d35-9395f2638c2f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "formTitle": "jhjn",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "time_input"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        192
+      ],
+      "id": "64f944bb-f932-4e63-8261-8ae285805e95",
+      "name": "On form submission",
+      "webhookId": "11519929-a79c-409d-b04c-ee3cea1539fc",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1863d23-db14-45b5-93b9-ae24012b1ae9",
+              "name": "parsed_time",
+              "value": "={{ $json.parsed_time }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        512,
+        128
+      ],
+      "id": "37ff3c37-f96d-4ccf-87ca-21a18711803b",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4f264790-48d3-48dd-a877-0391975e991a",
+  "meta": {
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "kT1kLI5UJqQThjUu",
+  "tags": []
+}

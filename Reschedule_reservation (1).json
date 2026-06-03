@@ -1,0 +1,352 @@
+{
+  "name": "Reschedule_reservation",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "customer_name"
+            },
+            {
+              "name": "new_date"
+            },
+            {
+              "name": "new_time"
+            },
+            {
+              "name": "number_of_people"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -32,
+        -96
+      ],
+      "id": "8b5d9e4e-799f-4c8d-a824-b10a13c64a31",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "formTitle": "fe",
+        "formDescription": "de",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "customer_name"
+            },
+            {
+              "fieldLabel": "new_date"
+            },
+            {
+              "fieldLabel": "new-time"
+            },
+            {
+              "fieldLabel": "number_of_people"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -32,
+        160
+      ],
+      "id": "3d8de9dd-12a1-4ad6-954f-8400e2ceb57b",
+      "name": "On form submission",
+      "webhookId": "4b90bd81-c916-41fa-9551-e8be7a7e8226",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT *\nFROM reservations\nWHERE customer_name = '{{ $json.customer_name }}'\n ;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        -32
+      ],
+      "id": "d6e07899-070d-406f-b99e-90140a6ff043",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get inputs\nconst input = $('When Executed by Another Workflow').first().json;\n\nconst date = input.new_date;     // \"2025-12-18\"\nconst time = input.new_time;     // \"15:00:00\"\n\n// Validate inputs\nif (!date) throw new Error(\"new_date is missing\");\nif (!time) throw new Error(\"new_time is missing\");\n\n// Build start datetime (UTC)\nconst start = new Date(`${date}T${time}Z`);\n\n// Build end datetime +2 hours\nconst end = new Date(start.getTime() + 2 * 60 * 60 * 1000);\n\n// Output ISO 8601 strings\nreturn [\n  {\n    json: {\n      start_iso: start.toISOString(),\n      end_iso: end.toISOString()\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -32
+      ],
+      "id": "fb2220df-0030-46c4-9d49-3eaf15a71ebd",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "c_86535ea43d68b01d99f9ac36960df8feb6ba13017d0361df75e07581f6bfcd45@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Shushi Steam"
+        },
+        "eventId": "={{ $json.calendar_event_id }}",
+        "updateFields": {
+          "attendeesUi": {
+            "values": {
+              "attendees": [
+                "={{ $json.customer_email }}"
+              ]
+            }
+          },
+          "end": "={{ $json.end_iso }}",
+          "sendUpdates": "all",
+          "start": "={{ $json.start_iso }}",
+          "summary": "Your reservation has been rescheduled."
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        608,
+        144
+      ],
+      "id": "279a0af1-3f26-40ca-8936-99881f992812",
+      "name": "Update an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "pYwNmMSHgkey3F58",
+          "name": "Google Calendar account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "c_86535ea43d68b01d99f9ac36960df8feb6ba13017d0361df75e07581f6bfcd45@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Shushi Steam"
+        },
+        "eventId": "={{ $('Execute a SQL query').item.json.calendar_event_id }}",
+        "updateFields": {
+          "attendeesUi": {
+            "values": {
+              "attendees": [
+                "={{ $('Execute a SQL query').item.json.customer_email }}"
+              ]
+            }
+          },
+          "end": "={{ $json.end_iso }}",
+          "sendUpdates": "all",
+          "start": "={{ $json.start_iso }}",
+          "summary": "Your reservation has been updated"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        656,
+        -32
+      ],
+      "id": "6aebab3a-eaef-43c1-b14b-ae7e85ee9471",
+      "name": "Update an event1",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "pYwNmMSHgkey3F58",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE reservations\nSET \n    reservation_date = '{{ $(\"When Executed by Another Workflow\").item.json.new_date }}',\n    reservation_time = '{{ $(\"When Executed by Another Workflow\").item.json.new_time }}',\n    number_of_people = {{ $(\"When Executed by Another Workflow\").item.json.number_of_people }},\n    status = 'rescheduled'\nWHERE \n    customer_name = '{{ $('Execute a SQL query').item.json.customer_name }}';\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1232,
+        -64
+      ],
+      "id": "79680446-0515-4cae-9f74-82f1f5a6bc0f",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const start = new Date($('Code in JavaScript').first().json.start_iso);\nconst end = new Date($('Code in JavaScript').first().json.end_iso);\n\nconst pad = n => String(n).padStart(2, '0');\n\nconst new_date = `${start.getUTCFullYear()}-${pad(start.getUTCMonth()+1)}-${pad(start.getUTCDate())}`;\nconst start_time = `${pad(start.getUTCHours())}:${pad(start.getUTCMinutes())}:${pad(start.getUTCSeconds())}`;\nconst end_time = `${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())}:${pad(end.getUTCSeconds())}`;\n\nreturn [\n  {\n    json: {\n      new_date,\n      start_time,\n      end_time\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        -32
+      ],
+      "id": "bd2c6c67-e9f7-46e0-8a23-29c2b4391011",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "fromEmail": "contact@pyncodeai.com",
+        "toEmail": "={{ $('Execute a SQL query').item.json.customer_email }}",
+        "subject": "Reservation Rescheduled at Sushi Steam!",
+        "html": "=<html>\n  <body style=\"font-family: 'Segoe UI', Arial, sans-serif; background-color:#f9f9f9; padding:20px; color:#333;\">\n    <table style=\"max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);\">\n      <tr>\n        <td style=\"background-color:#b22222; color:#fff; text-align:center; padding:20px 0; border-radius:8px 8px 0 0;\">\n          <h2 style=\"margin:0; font-size:24px;\">Sushi Steam Reservation Rescheduled</h2>\n        </td>\n      </tr>\n      <tr>\n        <td style=\"padding:30px;\">\n          <p style=\"font-size:16px;\">Dear <strong>{{ $('Execute a SQL query').item.json.customer_name }}</strong>,</p>\n\n          <p style=\"font-size:16px; line-height:1.5;\">\n            Your reservation at <strong>Sushi Steam</strong> has been successfully rescheduled with the following details:\n          </p>\n\n          <table style=\"width:100%; margin:15px 0; border-collapse:collapse; font-size:15px;\">\n             <tr><td style=\"padding:6px 0;\"><strong>Name:</strong> {{ $('Execute a SQL query').item.json.customer_name }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Date:</strong> {{ $json.formatted_date }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Number of Guests:</strong>{{ $(\"When Executed by Another Workflow\").item.json.number_of_people }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Time:</strong> {{ $json.formatted_time }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Table ID:</strong> {{ $('Execute a SQL query').item.json.table_id }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Customer ID:</strong> {{ $('Execute a SQL query').item.json.customer_id }}</td></tr>\n          </table>\n\n          <p style=\"font-size:15px; line-height:1.6;\">\n            If you have any questions or would like to make changes to your reservation,\n            please feel free to contact us.\n          </p>\n\n          <p style=\"font-size:15px; line-height:1.6;\">\n            We look forward to welcoming you.\n          </p>\n\n          <p style=\"font-size:15px; line-height:1.6; margin-top:20px;\">\n            Best regards,<br>\n            <strong>Sushi Steam Team</strong>\n          </p>\n\n          <hr style=\"border:none; border-top:1px solid #eee; margin:20px 0;\">\n\n          <p style=\"font-size:13px; color:#555; line-height:1.5;\">\n            📞 <strong>M.</strong> +971 58 610 2420<br>\n            ✉️ <strong>E.</strong> <a href=\"mailto:contact@sushisteam.com\" style=\"color:#b22222; text-decoration:none;\">contact@sushisteam.com</a><br>\n            📍 12th Floor, Chinese Center, KMR\n          </p>\n        </td>\n      </tr>\n    </table>\n  </body>\n</html>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1616,
+        -64
+      ],
+      "id": "cea68e6e-4e59-4b31-bd72-da74762da9b2",
+      "name": "Send email",
+      "webhookId": "dc366d5a-90f5-4039-9ad0-b4a7f7d959cd",
+      "credentials": {
+        "smtp": {
+          "id": "tTv8lWf2fbB7P8HR",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get date and time from your node\nlet dateValue = $('Execute a SQL query').first().json.reservation_date;\nif (typeof dateValue === 'object' && dateValue !== null) {\n  dateValue = dateValue.toString();\n}\nconst date = new Date(dateValue);\n\nconst timeString = $('Execute a SQL query').first().json.reservation_time || '';\nconst [hour, minute] = timeString.split(':');\n\n// Format date: \"21 December, 2025\"\nconst formattedDate = isNaN(date.getTime())\n  ? 'Invalid Date'\n  : date.toLocaleDateString('en-GB', {\n      day: 'numeric',\n      month: 'long',\n      year: 'numeric',\n    });\n\n// Format time: \"3 pm\"\nconst tempDate = new Date();\ntempDate.setHours(Number(hour), Number(minute), 0, 0);\nlet formattedTime = tempDate.toLocaleTimeString('en-US', {\n  hour: 'numeric',\n  hour12: true,\n  minute: undefined, // Hide minutes\n});\nformattedTime = formattedTime.replace('AM', 'am').replace('PM', 'pm');\n\n// Return the item with formatted fields\nreturn [\n  {\n    formatted_date: formattedDate,\n    formatted_time: formattedTime,\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -48
+      ],
+      "id": "34199657-5195-4f28-9ac6-939db7499743",
+      "name": "Code in JavaScript4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Update an event1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update an event1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e841c96c-74a3-4346-90e7-7addcefb4296",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "jhbOhMHShNOHipzf",
+  "tags": []
+}

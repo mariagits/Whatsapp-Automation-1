@@ -1,0 +1,455 @@
+{
+  "name": "Create Booking Tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "customer_id",
+              "type": "number"
+            },
+            {
+              "name": "table_id",
+              "type": "number"
+            },
+            {
+              "name": "reservation_date"
+            },
+            {
+              "name": "reservation_time"
+            },
+            {
+              "name": "number_of_people",
+              "type": "number"
+            },
+            {
+              "name": "special_requests"
+            },
+            {
+              "name": "calendar_event_id"
+            },
+            {
+              "name": "customer_name"
+            },
+            {
+              "name": "customer_email"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -624,
+        0
+      ],
+      "id": "18911a93-a012-4b10-9705-9ae5de1b4b52",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const time = $input.item.json.reservation_time;\nconst [hours, minutes] = time.split(':');\nconst endHour = (parseInt(hours) + 2) % 24;\nconst endTime = `${endHour.toString().padStart(2, '0')}:${minutes}`;\n\nreturn {\n  json: {\n    customer_id: $input.item.json.customer_id,\n    table_id: $input.item.json.table_id,\n    reservation_date: $input.item.json.reservation_date,\n    reservation_time: $input.item.json.reservation_time,\n    end_time: endTime,\n    number_of_people: $input.item.json.number_of_people,\n    special_requests: $input.item.json.special_requests || null,\n    customer_name: $input.item.json.customer_name,\n    customer_email: $input.item.json.customer_email\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -384,
+        96
+      ],
+      "id": "73400810-bd95-4ca7-97b0-d31bf24cadf1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO reservations (\n  customer_id, \n  table_id, \n  reservation_date,\n  reservation_time, \n  end_time, \n  number_of_people, \n  status, \n  special_requests,\n  customer_name,\n  customer_email\n)\nVALUES (\n  {{ $json.customer_id }}, \n  {{ $json.table_id }}, \n  '{{ $json.reservation_date }}',\n   \n  '{{ $json.reservation_time }}', \n  '{{ $json.end_time }}', \n  {{ $json.number_of_people }}, \n  'confirmed', \n  '{{ $json.special_requests }}',\n  '{{ $json.customer_name }}',\n  '{{ $json.customer_email }}'\n)\nRETURNING *;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -176,
+        96
+      ],
+      "id": "3eac469c-6539-4f07-b920-633bb2305595",
+      "name": "Insert Reservation",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE customers\nSET \n  total_visits = total_visits + 1,\n  last_visit_date = '{{ $json.reservation_date_formatted }}'\nWHERE id = {{ $('Insert Reservation').item.json.customer_id }}\nRETURNING *;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        384,
+        96
+      ],
+      "id": "4fc5e6a8-c295-497a-b0d5-ab915497dc6b",
+      "name": "Update Customer Visit Count",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "c_86535ea43d68b01d99f9ac36960df8feb6ba13017d0361df75e07581f6bfcd45@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Shushi Steam"
+        },
+        "start": "={{ $json.start_iso }}",
+        "end": "={{ $json.end_iso }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ $('Insert Reservation').item.json.customer_email }}"
+          ],
+          "summary": "Your reservation has been made. We look forward to meeting you at Sushi Steam."
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        96
+      ],
+      "id": "7ce5b04e-9136-44bf-a9b8-7df4de1a929b",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "pYwNmMSHgkey3F58",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "w",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "customer_id",
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "table_id",
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "reservation_date"
+            },
+            {
+              "fieldLabel": "reservation_time"
+            },
+            {
+              "fieldLabel": "number_of_people",
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "special_requests"
+            },
+            {
+              "fieldLabel": "customer_name"
+            },
+            {
+              "fieldLabel": "customer_email"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -640,
+        192
+      ],
+      "id": "d619ef1f-734e-4a51-b611-43f4b288781c",
+      "name": "On form submission",
+      "webhookId": "a7fc917a-5fb7-43a3-a949-b417f27a09a5",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Inputs coming from previous node:\n// reservation_date: \"2025-12-12T00:00:00.000Z\"\n// reservation_time: \"18:30:00\"\n// end_time: \"20:30:00\"\n\nconst date = $('Insert Reservation').first().json.reservation_date;\nconst timeStart = $('Insert Reservation').first().json.reservation_time;\nconst timeEnd = $('Insert Reservation').first().json.end_time;\n\n// 1. Extract the YYYY-MM-DD from the reservation_date\n// Google Calendar will accept full ISO 8601\nconst dateOnly = date.split(\"T\")[0];  // → \"2025-12-12\"\n\n// 2. Build full datetime strings\nconst startDateTime = new Date(`${dateOnly}T${timeStart}`);\nconst endDateTime = new Date(`${dateOnly}T${timeEnd}`);\n\n// 3. Convert to ISO 8601 format for Google Calendar\nconst startISO = startDateTime.toISOString();\nconst endISO = endDateTime.toISOString();\n\n// 4. Return for mapping\nreturn [\n  {\n    json: {\n      start_iso: startISO,\n      end_iso: endISO\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        96
+      ],
+      "id": "48e44cfc-34e8-49f8-9940-79ac6ce059f9",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const reservationDate = $('Insert Reservation').first().json.reservation_date;  \n// Example: \"2025-12-12T00:00:00.000Z\"\n\n// Extract only the date part (YYYY-MM-DD)\nconst dateOnly = reservationDate.split(\"T\")[0];\n\n// This is already in the correct format, but we assign it for clarity\nconst formatted = dateOnly;\n\nreturn [\n  {\n    json: {\n      reservation_date_formatted: formatted\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        80
+      ],
+      "id": "056026fb-7409-47fa-951a-83f900d91e83",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT table_number\nFROM tables \nWHERE id = {{ $json.table_id }};",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -48,
+        -80
+      ],
+      "id": "7e15a1b8-bef5-4f16-9df4-c57238faefd2",
+      "name": "Get",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE reservations\nSET calendar_event_id = '{{ $json.id }}'\nWHERE reservation_id = {{ $('Insert Reservation').item.json.reservation_id }};\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1056,
+        96
+      ],
+      "id": "d0d53243-8f79-4a1d-a1e0-38b94a06834c",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Insert Reservation').item.json.customer_email }}",
+        "subject": "Reservation Confirmation at Sushi Steam",
+        "emailType": "text",
+        "message": "=Your resevation at Sushi Steam has been made on  {{ $('Code in JavaScript2').item.json.reservation_date_formatted }} at {{ $('Insert Reservation').item.json.reservation_time }} under the name {{ $('Code in JavaScript').item.json.customer_name }}. Table id: {{ $('Insert Reservation').item.json.table_id }}, customer id: {{ $('Insert Reservation').item.json.customer_id }}. If you have any query or want to make changes feel free to contact us.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        704,
+        368
+      ],
+      "id": "0edbfbff-a874-4dd8-8b45-4dd9f6284074",
+      "name": "Send a message",
+      "webhookId": "e29e3062-d6ca-4831-a618-f7c2d377c99c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "5L5xQeqotjquJFky",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get date and time from your node\nlet dateValue = $('Insert Reservation').first().json.reservation_date;\nif (typeof dateValue === 'object' && dateValue !== null) {\n  dateValue = dateValue.toString();\n}\nconst date = new Date(dateValue);\n\nconst timeString = $('Insert Reservation').first().json.reservation_time || '';\nconst [hour, minute] = timeString.split(':');\n\n// Format date: \"21 December, 2025\"\nconst formattedDate = isNaN(date.getTime())\n  ? 'Invalid Date'\n  : date.toLocaleDateString('en-GB', {\n      day: 'numeric',\n      month: 'long',\n      year: 'numeric',\n    });\n\n// Format time: \"3 pm\"\nconst tempDate = new Date();\ntempDate.setHours(Number(hour), Number(minute), 0, 0);\nlet formattedTime = tempDate.toLocaleTimeString('en-US', {\n  hour: 'numeric',\n  hour12: true,\n  minute: undefined, // Hide minutes\n});\nformattedTime = formattedTime.replace('AM', 'am').replace('PM', 'pm');\n\n// Return the item with formatted fields\nreturn [\n  {\n    formatted_date: formattedDate,\n    formatted_time: formattedTime,\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        96
+      ],
+      "id": "cc733f02-3b98-4d42-a0f5-c9f15f6a8a51",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "fromEmail": "contact@pyncodeai.com",
+        "toEmail": "={{ $('Insert Reservation').item.json.customer_email }}",
+        "subject": "Reservation Booked at Sushi Steam!",
+        "html": "=<html>\n  <body style=\"font-family: 'Segoe UI', Arial, sans-serif; background-color:#f9f9f9; padding:20px; color:#333;\">\n    <table style=\"max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);\">\n      <tr>\n        <td style=\"background-color:#b22222; color:#fff; text-align:center; padding:20px 0; border-radius:8px 8px 0 0;\">\n          <h2 style=\"margin:0; font-size:24px;\">Sushi Steam Reservation Booked</h2>\n        </td>\n      </tr>\n      <tr>\n        <td style=\"padding:30px;\">\n          <p style=\"font-size:16px;\">Dear <strong>{{ $('Insert Reservation').item.json.customer_name }}</strong>,</p>\n\n          <p style=\"font-size:16px; line-height:1.5;\">\n            Your reservation at <strong>Sushi Steam</strong> has been successfully booked with the following details:\n          </p>\n\n          <table style=\"width:100%; margin:15px 0; border-collapse:collapse; font-size:15px;\">\n             <tr><td style=\"padding:6px 0;\"><strong>Name:</strong> {{ $('Insert Reservation').item.json.customer_name }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Date:</strong> {{ $json.formatted_date }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Number of Guests:</strong>{{ $(\"When Executed by Another Workflow\").item.json.number_of_people }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Time:</strong> {{ $json.formatted_time }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Table ID:</strong> {{ $('Insert Reservation').item.json.table_id }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Customer ID:</strong> {{ $('Insert Reservation').item.json.customer_id }}</td></tr>\n          </table>\n\n          <p style=\"font-size:15px; line-height:1.6;\">\n            If you have any questions or would like to make changes to your reservation,\n            please feel free to contact us.\n          </p>\n\n          <p style=\"font-size:15px; line-height:1.6;\">\n            We look forward to welcoming you.\n          </p>\n\n          <p style=\"font-size:15px; line-height:1.6; margin-top:20px;\">\n            Best regards,<br>\n            <strong>Sushi Steam Team</strong>\n          </p>\n\n          <hr style=\"border:none; border-top:1px solid #eee; margin:20px 0;\">\n\n          <p style=\"font-size:13px; color:#555; line-height:1.5;\">\n            📞 <strong>M.</strong> +971 58 610 2420<br>\n            ✉️ <strong>E.</strong> <a href=\"mailto:contact@sushisteam.com\" style=\"color:#b22222; text-decoration:none;\">contact@sushisteam.com</a><br>\n            📍 12th Floor, Chinese Center, KMR\n          </p>\n        </td>\n      </tr>\n    </table>\n  </body>\n</html>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1456,
+        112
+      ],
+      "id": "9f1a6698-68f4-4693-89e1-015015d09de8",
+      "name": "Send email",
+      "webhookId": "dc366d5a-90f5-4039-9ad0-b4a7f7d959cd",
+      "credentials": {
+        "smtp": {
+          "id": "tTv8lWf2fbB7P8HR",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Send a message": [
+      {
+        "json": {
+          "id": "19b60c60457e3c84",
+          "threadId": "19b60c60457e3c84",
+          "labelIds": [
+            "SENT"
+          ]
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Insert Reservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Reservation": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Customer Visit Count": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Update Customer Visit Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "61f28e16-147f-45db-8917-c747587b587b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "rRvCNdL4Zn2vf31k",
+  "tags": []
+}

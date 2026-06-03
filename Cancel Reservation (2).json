@@ -1,0 +1,340 @@
+{
+  "name": "Cancel Reservation",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "customer_name"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        -224
+      ],
+      "id": "73102649-4ae4-41b3-af84-7c0a283229be",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT *\nFROM reservations\nWHERE customer_name = '{{ $json.customer_name }}'\n  ;\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        272,
+        -80
+      ],
+      "id": "0b8f9c1b-27c3-4899-a1dc-59c7f8a8a278",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "jhj",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "customer_name"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        32
+      ],
+      "id": "775c01e9-e58d-4f54-9e69-6e014c63d80a",
+      "name": "On form submission",
+      "webhookId": "b3e6bee8-c73d-486c-a85e-41a249b959c0",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "c_86535ea43d68b01d99f9ac36960df8feb6ba13017d0361df75e07581f6bfcd45@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Shushi Steam"
+        },
+        "eventId": "={{ $('Execute a SQL query').item.json.calendar_event_id }}",
+        "options": {
+          "sendUpdates": "externalOnly"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        -144
+      ],
+      "id": "7b969e8b-d6ee-454e-b1a1-fbf209c31752",
+      "name": "Delete an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "pYwNmMSHgkey3F58",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3c60830e-b020-48f4-871d-e25e47d9830f",
+              "leftValue": "={{ $json.calendar_event_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        -80
+      ],
+      "id": "932f2bec-5d4f-45c5-ad63-95067e77887c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fb99eadd-8d39-47fa-a71a-fcb6b6c4347e",
+              "name": "Response",
+              "value": "No event exist by this name",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        752,
+        32
+      ],
+      "id": "64bc4537-eb07-4cf9-b286-09f6264e61e3",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Execute a SQL query').item.json.customer_email }}",
+        "subject": "Reservation Cancelled ",
+        "message": "Your Reservation at Sushi Steam on  has been cancelled. Feel free to book again any time.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        80
+      ],
+      "id": "c0a672b7-90bd-4047-9e80-25c60877fcea",
+      "name": "Send a message",
+      "webhookId": "253ef9b3-09e3-43c1-9d99-b1a48e78eee8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "5L5xQeqotjquJFky",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE reservations\nSET status = 'cancelled'\nWHERE customer_name = '{{ $('Execute a SQL query').item.json.customer_name }}'\n  AND status = 'confirmed,rescheduled';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1424,
+        -192
+      ],
+      "id": "ab2184e1-9bb5-4547-b60b-dc581c9de443",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get date and time from your node\nlet dateValue = $('Execute a SQL query').first().json.reservation_date;\nif (typeof dateValue === 'object' && dateValue !== null) {\n  dateValue = dateValue.toString();\n}\nconst date = new Date(dateValue);\n\nconst timeString = $('Execute a SQL query').first().json.reservation_time || '';\nconst [hour, minute] = timeString.split(':');\n\n// Format date: \"21 December, 2025\"\nconst formattedDate = isNaN(date.getTime())\n  ? 'Invalid Date'\n  : date.toLocaleDateString('en-GB', {\n      day: 'numeric',\n      month: 'long',\n      year: 'numeric',\n    });\n\n// Format time: \"3 pm\"\nconst tempDate = new Date();\ntempDate.setHours(Number(hour), Number(minute), 0, 0);\nlet formattedTime = tempDate.toLocaleTimeString('en-US', {\n  hour: 'numeric',\n  hour12: true,\n  minute: undefined, // Hide minutes\n});\nformattedTime = formattedTime.replace('AM', 'am').replace('PM', 'pm');\n\n// Return the item with formatted fields\nreturn [\n  {\n    formatted_date: formattedDate,\n    formatted_time: formattedTime,\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -144
+      ],
+      "id": "0c355489-8ab9-488b-96d9-791c2b952ea6",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "fromEmail": "contact@pyncodeai.com",
+        "toEmail": "={{ $('Execute a SQL query').item.json.customer_email }}",
+        "subject": "Reservation Cancelled at Sushi Steam!",
+        "html": "=<html>\n  <body style=\"font-family: 'Segoe UI', Arial, sans-serif; background-color:#f9f9f9; padding:20px; color:#333;\">\n    <table style=\"max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1);\">\n      <tr>\n        <td style=\"background-color:#b22222; color:#fff; text-align:center; padding:20px 0; border-radius:8px 8px 0 0;\">\n          <h2 style=\"margin:0; font-size:24px;\">Sushi Steam Reservation Cancellation</h2>\n        </td>\n      </tr>\n      <tr>\n        <td style=\"padding:30px;\">\n          <p style=\"font-size:16px;\">Dear <strong>{{ $('Execute a SQL query').item.json.customer_name }}</strong>,</p>\n\n          <p style=\"font-size:16px; line-height:1.5;\">\n            Your reservation at <strong>Sushi Steam</strong> has been successfully cancelled with the following details:\n          </p>\n\n          <table style=\"width:100%; margin:15px 0; border-collapse:collapse; font-size:15px;\">\n            <tr><td style=\"padding:6px 0;\"><strong>Date:</strong> {{ $json.formatted_date }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Time:</strong> {{ $json.formatted_time }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Name:</strong> {{ $('Execute a SQL query').item.json.customer_name }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Table ID:</strong> {{ $('Execute a SQL query').item.json.table_id }}</td></tr>\n            <tr><td style=\"padding:6px 0;\"><strong>Customer ID:</strong> {{ $('Execute a SQL query').item.json.customer_id }}</td></tr>\n          </table>\n\n          <p style=\"font-size:15px; line-height:1.6;\">\n            If you have any questions or would like to make changes to your reservation,\n            please feel free to contact us.\n          </p>\n\n          <p style=\"font-size:15px; line-height:1.6;\">\n            We look forward to welcoming you.\n          </p>\n\n          <p style=\"font-size:15px; line-height:1.6; margin-top:20px;\">\n            Best regards,<br>\n            <strong>Sushi Steam Team</strong>\n          </p>\n\n          <hr style=\"border:none; border-top:1px solid #eee; margin:20px 0;\">\n\n          <p style=\"font-size:13px; color:#555; line-height:1.5;\">\n            📞 <strong>M.</strong> +971 58 610 2420<br>\n            ✉️ <strong>E.</strong> <a href=\"mailto:contact@sushisteam.com\" style=\"color:#b22222; text-decoration:none;\">contact@sushisteam.com</a><br>\n            📍 12th Floor, Chinese Center, KMR\n          </p>\n        </td>\n      </tr>\n    </table>\n  </body>\n</html>\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        -144
+      ],
+      "id": "56d4fca2-ba75-47a5-934a-dda1559dcb63",
+      "name": "Send email",
+      "webhookId": "dc366d5a-90f5-4039-9ad0-b4a7f7d959cd",
+      "credentials": {
+        "smtp": {
+          "id": "tTv8lWf2fbB7P8HR",
+          "name": "SMTP account"
+        }
+      },
+      "disabled": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Delete an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete an event": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a03328fb-3cac-4b0b-b51c-cf6f6aa7005b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "wLBAjBy9r9QcEFgt",
+  "tags": []
+}

@@ -1,0 +1,383 @@
+{
+  "name": "check_table_availability",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const time = $input.item.json.reservation_time;\nconst [hours, minutes] = time.split(':');\nconst endHour = (parseInt(hours) + 2) % 24;\nconst endTime = `${endHour.toString().padStart(2, '0')}:${minutes}`;\n\nreturn {\n  json: {\n    reservation_date: $input.item.json.reservation_date,\n    reservation_time: $input.item.json.reservation_time,\n    end_time: endTime,\n    number_of_people: $input.item.json.number_of_people\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1440,
+        160
+      ],
+      "id": "8a408981-c1af-4e2d-b8c2-3ccf5493e2d2",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r.table_id, t.table_number, t.capacity\nFROM reservations r\nJOIN tables t ON r.table_id = t.id\nWHERE r.reservation_date = '{{ $json.reservation_date }}'\n  AND r.status = 'confirmed'\n  AND t.capacity >= {{ $json.number_of_people }}\n  AND (\n    (r.reservation_time <= '{{ $json.reservation_time }}' AND r.end_time > '{{ $json.reservation_time }}')\n    OR (r.reservation_time < '{{ $json.end_time }}' AND r.end_time >= '{{ $json.end_time }}')\n    OR (r.reservation_time >= '{{ $json.reservation_time }}' AND r.end_time <= '{{ $json.end_time }}')\n  );",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1248,
+        240
+      ],
+      "id": "a74fd507-8fe1-4381-bac7-20fa7a7fa39c",
+      "name": "Execute a SQL query",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "kjk",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "reservation_date"
+            },
+            {
+              "fieldLabel": "reservation_time"
+            },
+            {
+              "fieldLabel": "number_of_people"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -1776,
+        400
+      ],
+      "id": "1bf700e0-21aa-4fb1-a44a-b79f1317b2c7",
+      "name": "On form submission",
+      "webhookId": "4d972ff0-6271-47bb-91eb-ae155216192f",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9062b135-82c6-4010-b0a3-24faa35b0456",
+              "leftValue": "={{ $json.has_conflicts }}",
+              "rightValue": "false",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -848,
+        240
+      ],
+      "id": "bc94f479-5337-473c-8e80-f5c6aa3fbb08",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, table_number, capacity\nFROM tables\nWHERE capacity >= {{ $json.number_of_people }}\n  AND status = 'Active'\nORDER BY capacity ASC;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -624,
+        96
+      ],
+      "id": "de16867a-5c7b-4971-9317-7dc2ed91774b",
+      "name": "Execute a SQL query1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f22895a-1c2f-4021-96c0-0873eb376698",
+              "name": "response",
+              "value": "Available",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -624,
+        336
+      ],
+      "id": "077ca316-c4eb-4ec5-a40d-0bcc010a185b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6ae1dbde-0593-44a3-bef0-4a3f138e93a0",
+              "name": "respose",
+              "value": "Available",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c64de745-d5f7-46ec-896d-f6c8db65cfd8",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dc60b15a-ff4d-4287-a319-9ce58aa8aaff",
+              "name": "response",
+              "value": "sorry ! all suitable seats are booked.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        192
+      ],
+      "id": "5480b23b-3bb8-4d05-ada1-196e34628323",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the output from Postgres node\nconst postgresOutput = $input.first().json;\n\n// Check if it's truly empty\n// Postgres returns an array, check if array exists and has length\nconst hasConflicts = Array.isArray(postgresOutput) && postgresOutput.length > 0;\n\n// Also preserve data from previous Code node\nconst reservationData = $('Code in JavaScript').item.json;\n\nif (!hasConflicts) {\n  // No conflicts found - tables are available\n  return [{\n    json: {\n      has_conflicts: false,\n      conflict_count: 0,\n      message: 'No conflicting reservations found',\n      reservation_date: reservationData.reservation_date,\n      reservation_time: reservationData.reservation_time,\n      end_time: reservationData.end_time,\n      number_of_people: reservationData.number_of_people\n    }\n  }];\n}\n\n// Conflicts exist\nreturn [{\n  json: {\n    has_conflicts: true,\n    conflict_count: postgresOutput.length,\n    conflicted_tables: postgresOutput,\n    message: 'Conflicting reservations exist',\n    reservation_date: reservationData.reservation_date,\n    reservation_time: reservationData.reservation_time,\n    end_time: reservationData.end_time,\n    number_of_people: reservationData.number_of_people\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1040,
+        240
+      ],
+      "id": "bf4a73cc-9cd8-45d3-b036-0fe020ee9ddd",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a17ef8bd-d549-43c7-9c83-30556f0231f8",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        96
+      ],
+      "id": "7ffaa158-35a0-478d-a06e-1676047391c7",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "reservation_date"
+            },
+            {
+              "name": "reservation_time"
+            },
+            {
+              "name": "number_of_people"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1696,
+        64
+      ],
+      "id": "39f45759-a271-4283-a2ac-09adb4f01f16",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b47209af-d983-4e55-b521-11316da262a1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "XSJLBsgXKdSywQOG",
+  "tags": []
+}

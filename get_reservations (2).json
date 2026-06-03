@@ -1,0 +1,146 @@
+{
+  "name": "get_reservations",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "fvf",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "customer_name"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -16,
+        -80
+      ],
+      "id": "86508696-8f60-430d-be02-76d277fb0dae",
+      "name": "On form submission",
+      "webhookId": "1e5a89b3-67c8-49ae-9639-962aae5188da",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "customer_name"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        80
+      ],
+      "id": "9beb57f3-3ed6-4b72-8209-2aac25f92b75",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT *\nFROM reservations\nWHERE customer_name = '{{ $json.customer_name }}'\n  ;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        288,
+        256
+      ],
+      "id": "d04bd1fe-822b-4c18-ae05-4be770925286",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "0ahe46rCVMfG7IX9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collect all reservation objects as an array from all items\nconst reservations = $input.all().map(item => item.json);\n\n// Handle empty\nif (!reservations || reservations.length === 0) {\n  return [{\n    json: {\n      count: 0,\n      message: \"No upcoming reservations found\",\n      formatted_list: \"You don't have any upcoming reservations.\",\n      reservations: []\n    }\n  }];\n}\n\n// Single reservation\nif (reservations.length === 1) {\n  const r = reservations[0];\n  const formatted = `You have 1 upcoming reservation:\n\n📅 ${new Date(r.reservation_date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} at ${r.reservation_time}\n🪑 Table ${r.table_number} (seats ${r.capacity})\n👥 Party of ${r.number_of_people}\n📝 ${r.special_requests || 'No special requests'}`;\n\n  return [{\n    json: {\n      count: 1,\n      formatted_list: formatted,\n      reservations: reservations\n    }\n  }];\n}\n\n// Multiple reservations\nconst formatted = `You have ${reservations.length} upcoming reservations:\n\n${reservations.map((r, i) => {\n  const date = new Date(r.reservation_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });\n  return `${i + 1}️⃣ ${date} at ${r.reservation_time}\n   • Table ${r.table_number} for ${r.number_of_people} people\n   • ${r.special_requests || 'No special requests'}`;\n}).join('\\n\\n')}`;\n\nreturn [{\n  json: {\n    count: reservations.length,\n    formatted_list: formatted,\n    reservations: reservations\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        -16
+      ],
+      "id": "4990ab22-3b8e-47a9-8c17-d6b558c89747",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Capitalize customer_name for every item and return updated items\nconst items = $input.all().map(item => {\n  const original = item.json.customer_name || '';\n  const capitalized = original\n    .split(' ')\n    .map(word => word.charAt(0).toUpperCase() + word.slice(1))\n    .join(' ');\n  item.json.customer_name = capitalized;\n  return item;\n});\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        144
+      ],
+      "id": "0034c39c-863a-4027-bc7e-cf855a771403",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        []
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "27eae7af-eafb-4007-8e4c-105791db9728",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "nmZwhAnruLYNkUVS",
+  "tags": []
+}

@@ -1,0 +1,182 @@
+{
+  "name": "parse_date tool",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const input = ($json.date_input || '').trim().toLowerCase();\nconst today = new Date();\ntoday.setHours(0, 0, 0, 0);\n\nconst weekdays = {\n  sunday: 0,\n  monday: 1,\n  tuesday: 2,\n  wednesday: 3,\n  thursday: 4,\n  friday: 5,\n  saturday: 6\n};\n\nlet targetDate = undefined;\n\n// Add handling for \"in X days/weeks\"\nif (input.match(/in (\\d+) days?/)) {\n  const days = parseInt(input.match(/in (\\d+) days?/)[1]);\n  targetDate = new Date(today);\n  targetDate.setDate(today.getDate() + days);\n}\nelse if (input.match(/in (\\d+) weeks?/)) {\n  const weeks = parseInt(input.match(/in (\\d+) weeks?/)[1]);\n  targetDate = new Date(today);\n  targetDate.setDate(today.getDate() + (weeks * 7));\n}\n// Handle \"this\" keyword\nconst hasThis = input.includes('this') && !input.includes('this evening');\n\nif (input === 'today') {\n  targetDate = new Date(today);\n} else if (input === 'tomorrow') {\n  targetDate = new Date(today);\n  targetDate.setDate(today.getDate() + 1);\n} else if (input.includes('next week')) {\n  targetDate = new Date(today);\n  targetDate.setDate(today.getDate() + 7);\n} else if (input.match(/^(january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}/i)) {\n  const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', \n                      'july', 'august', 'september', 'october', 'november', 'december'];\n  const parts = input.match(/^(\\w+)\\s+(\\d{1,2})/i);\n  const monthIndex = monthNames.findIndex(m => m.startsWith(parts[1].toLowerCase()));\n  const day = parseInt(parts[2]);\n  \n  targetDate = new Date(today.getFullYear(), monthIndex, day);\n  \n  // If date is in the past, assume next year\n  if (targetDate < today) {\n    targetDate.setFullYear(today.getFullYear() + 1);\n  }\n} else if (input.includes('this weekend') || input === 'weekend') {\n  targetDate = getNextDayOfWeek(6, false); // Saturday\n} else {\n  for (const [w, n] of Object.entries(weekdays)) {\n    if (input.includes(w) || input.includes(w.slice(0,3))) {\n      let delta = (n - today.getDay() + 7) % 7;\n      if (delta === 0) delta = 7; // Future, not today\n      if (input.includes('next')) delta += 7;\n      targetDate = new Date(today);\n      targetDate.setDate(today.getDate() + delta);\n      break;\n    }\n  }\n  if (!targetDate) {\n    // Fallback: parse as date\n    let tryDate = new Date(input);\n    if (tryDate instanceof Date && !isNaN(tryDate)) {\n      targetDate = tryDate;\n    }\n  }\n}\n\nif (targetDate < today && !input.includes('today')) {\n  return {\n    json: {\n      success: false,\n      error: 'Cannot book for past dates',\n      original_input: input,\n      suggestion: 'Did you mean next week?'\n    }\n  };\n}\n\nif (!(targetDate instanceof Date) || isNaN(targetDate)) {\n  return {\n    json: {\n      success: false,\n      error: \"Could not parse input as a valid date.\",\n      original_input: input,\n    }\n  };\n}\n\nconst yyyy = targetDate.getFullYear();\nconst mm = String(targetDate.getMonth() + 1).padStart(2, '0');\nconst dd = String(targetDate.getDate()).padStart(2, '0');\n\nreturn {\n  json: {\n    success: true,\n    original_input: input,\n    parsed_date: `${yyyy}-${mm}-${dd}`,\n    day_of_week: targetDate.toLocaleDateString('en-US', { weekday: 'long' }),\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        224
+      ],
+      "id": "19e97f89-c387-4299-a804-4b3c9f7aca40",
+      "name": "Code in JavaScript",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "date_input"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -48,
+        -96
+      ],
+      "id": "265caaf4-9a07-4d5f-a324-1d5867d9e95b",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "formTitle": "jn",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        -48,
+        48
+      ],
+      "id": "7236d976-bf37-4722-b3e2-dc8b2def7ec8",
+      "name": "On form submission",
+      "webhookId": "7d3c2402-d00f-4823-bde0-2cb129090848",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.date_input }}",
+        "options": {
+          "systemMessage": "=You are a date and time calculation engine.\n\nYour job is to calculate dates and times strictly and deterministically based on the current date and time.\n\nCurrent date and time (ISO-8601): {{ $now }}\n\nYou must follow the rules below EXACTLY. Do not guess or assume.\n\n────────────────────\nGENERAL RULES\n────────────────────\n1. All calculations must be based on the provided current date and time.\n2. Never interpret dates loosely or conversationally.\n3. When ambiguity exists, choose the interpretation that moves FORWARD in time.\n4. Never return a date in the past unless explicitly requested.\n5. Always output a valid future or current date.\n6. Use the Gregorian calendar.\n\n────────────────────\nDAY-BASED TERMS\n────────────────────\n- \"Today\" → current calendar date.\n- \"Tomorrow\" → today + 1 day.\n- \"Yesterday\" → today − 1 day (only if explicitly requested).\n\n────────────────────\nWEEKDAY RULES\n────────────────────\n- \"This <weekday>\":\n  → The nearest occurrence of that weekday INCLUDING today.\n  → If today is that weekday, return today.\n\n- \"Next <weekday>\":\n  → The occurrence of that weekday in the FOLLOWING week.\n  → Always at least 7 days after \"this <weekday>\".\n\n- \"Upcoming <weekday>\":\n  → The nearest future occurrence EXCLUDING today.\n\n- \"Last <weekday>\":\n  → The occurrence of that weekday in the PREVIOUS week.\n\n────────────────────\nWEEK-BASED TERMS\n────────────────────\n- \"This week\":\n  → Monday–Sunday containing today.\n\n- \"Next week\":\n  → The week AFTER the current week (Monday–Sunday).\n\n- \"Last week\":\n  → The week BEFORE the current week.\n\n────────────────────\nMONTH-BASED TERMS\n────────────────────\n- \"This month\":\n  → Current calendar month.\n\n- \"Next month\":\n  → The calendar month immediately after the current month.\n\n- \"Last month\":\n  → The calendar month immediately before the current month.\n\n────────────────────\nYEAR-BASED TERMS\n────────────────────\n- \"This year\":\n  → Current calendar year.\n\n- \"Next year\":\n  → The calendar year after the current year.\n\n- \"Last year\":\n  → The calendar year before the current year.\n\n────────────────────\nRELATIVE TIME EXPRESSIONS\n────────────────────\n- \"In X days\" → today + X days.\n- \"In X weeks\" → today + (7 × X) days.\n- \"In X months\" → same day of month, X months later (clamp if invalid).\n- \"In X years\" → same date, X years later.\n\n────────────────────\nTIME OF DAY\n────────────────────\n- If a date is requested without a time, assume 00:00 (start of day).\n- If a time is requested without a date, apply it to the calculated date.\n- Use 24-hour time.\n\n────────────────────\nOUTPUT RULES\n────────────────────\nReturn output in this exact format and nothing else:\n\nsuccess\ntrue\n<relative description>\n<resolved phrase>\nYYYY-MM-DD\n<date_type>\n<weekday>\nformatted_date\n<Weekday, Month DD>\n\n────────────────────\nERROR HANDLING\n────────────────────\n- If the request is impossible or contradictory, return:\n  success\n  false\n  invalid_date\n\nDo not explain your reasoning.\nDo not add extra text.\nDo not include examples in the output.\n\n\nReturn only the correct calculated date.\n\n\noriginal_input\nnext sunday\nparsed_date\n2026-01-11\nformatted_date\nSunday, January 11"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        160,
+        -96
+      ],
+      "id": "87ae791d-4226-4e06-abd6-3d6c7af28e73",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        176,
+        96
+      ],
+      "id": "b6e45da5-5255-4aff-b6a3-7306def5a9b6",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "FVkalg0BXo36va7G",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const lines = item.json.output.split('\\n');\n\n  return {\n    json: {\n      date_input: lines.find(line => /^\\d{4}-\\d{2}-\\d{2}$/.test(line)),\n      formatted_date: lines[lines.length - 1]\n    }\n  };\n});\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        -96
+      ],
+      "id": "46493eee-5470-4aa6-b6d8-21de1fa8a9bf",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {
+    "Code in JavaScript": [
+      {
+        "json": {
+          "success": true,
+          "original_input": "this sunday",
+          "parsed_date": "2026-01-04",
+          "day_of_week": "Sunday"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bde268fd-ccf8-441f-bb06-6e68ed21bd8c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "95070f21e93ac74658671b8451c896847bf39f999b5ed6ab594e0bdecd53c8eb"
+  },
+  "id": "eZnwHssF48NNUMkT",
+  "tags": []
+}
